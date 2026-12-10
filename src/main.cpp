@@ -1,4 +1,3 @@
-#include <cmath>
 #include <cstdlib>
 #include <ctime>
 #include <glad/glad.h>
@@ -9,6 +8,7 @@
 #include <vector>
 #include <cmath>
 
+#include <glm/gtc/random.hpp>
 #include <glm/glm.hpp>
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -17,6 +17,11 @@
 struct Sphere {
     glm::vec3 pos;
     float radius;
+};
+
+struct Box {
+    glm::vec3 pos;
+    glm::vec3 size;
 };
 
 class Camera {
@@ -39,14 +44,48 @@ class Engine {
     Engine() {
         init();
     }
+    
+    std::vector<Sphere> spheres;
 
-    void run() {
+    Box box{
+        glm::vec3{0, 0, 0},
+        glm::vec3{0, 0, 0}
+    };
+
+    
+    inline void moveSphere(Sphere& s) {
+        glm::vec3 move = {0, 0, 0};
+        for(int i = 0; i < 10; i++) {
+            move += glm::ballRand(1.0f);
+        }
+        move /= 20;
+        
+        glm::vec3 lo = box.pos;
+        glm::vec3 hi = box.pos + box.size;
+        s.pos += move;
+        for (int k = 0; k < 3; k++) {
+            if (s.pos[k] < lo[k]) s.pos[k] = 2.0f * lo[k] - s.pos[k];
+            if (s.pos[k] > hi[k]) s.pos[k] = 2.0f * hi[k] - s.pos[k];
+        }
+        
+    }
+    
+    void update() {
         while (!glfwWindowShouldClose(window)) {
+            for(auto& s : spheres) {
+                moveSphere(s);
+            }
+            
             processInput();
+            updateVBO();
             render();
             glfwSwapBuffers(window);
             glfwPollEvents();
         }
+    }
+
+    bool shouldClose() {
+        return glfwWindowShouldClose(window);
     }
   private:
     Camera camera;
@@ -59,7 +98,6 @@ class Engine {
     GLuint stride;
     std::unique_ptr<Shader> shader;
     
-    std::vector<Sphere> spheres;
     
     static void framebufferSizeCallback(GLFWwindow* window, int width, int height) {
         glViewport(0, 0, width, height);
@@ -111,15 +149,6 @@ class Engine {
     void initBuffers() {
         glGenVertexArrays(1, &vao);
         glGenBuffers(1, &sphere_vbo);
-        spheres = {};
-        
-        for(int i = 0; i < 100000; i++) {
-            auto sphere = Sphere{
-                glm::vec3(((float)random() / RAND_MAX), ((float)random() / RAND_MAX), ((float)random() / RAND_MAX)) * 5.f,
-                0.1
-            };
-            spheres.push_back(sphere);
-        } 
         stride = sizeof(Sphere);
         
         glBindVertexArray(vao);
@@ -207,11 +236,13 @@ class Engine {
         }
             
     }
-    void update() { // TODO: make diffusion here
+    void updateVBO() {
         glBindBuffer(GL_ARRAY_BUFFER, sphere_vbo);
-        glBufferSubData(GL_ARRAY_BUFFER, 0, spheres.size()*stride, spheres.data());
+        glBufferData(GL_ARRAY_BUFFER,
+                     spheres.size() * stride,
+                     spheres.data(),
+                     GL_DYNAMIC_DRAW);
     }
-
   public:
     ~Engine() {
         glDeleteVertexArrays(1, &vao);
@@ -222,5 +253,35 @@ class Engine {
 
 int main() {
     Engine engine;
-    engine.run();
+    engine.box = {
+        glm::vec3 {
+            0, 0, 0
+        },
+        glm::vec3 {
+            1, 1, 1
+        }
+    };
+
+    // todo: mersenne twister
+    for(int i = 0; i < 10000; i++) {
+        float randx = static_cast<float>(random()) / static_cast<float>(RAND_MAX);
+        float randy = static_cast<float>(random()) / static_cast<float>(RAND_MAX);
+        float randz = static_cast<float>(random()) / static_cast<float>(RAND_MAX);
+        auto sphere = Sphere{
+            engine.box.pos + glm::vec3(randx*engine.box.size.x, randy*engine.box.size.y, randz*engine.box.size.z),
+            0.02
+        };
+        engine.spheres.push_back(sphere);
+    }
+    engine.box = {
+        glm::vec3 {
+            0, 0, 0
+        },
+        glm::vec3 {
+            10, 1, 1
+        }
+    };
+    while (!engine.shouldClose()) {
+        engine.update();
+    }
 }
