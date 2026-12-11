@@ -1,10 +1,9 @@
-#include <cstdlib>
-#include <ctime>
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 
 #include <memory>
 #include <iostream>
+#include <random>
 #include <vector>
 #include <cmath>
 
@@ -253,6 +252,10 @@ class Engine {
 
 int main() {
     Engine engine;
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_real_distribution<double> real_dist(0.0, 1.0);
+    
     engine.box = {
         glm::vec3 {
             0, 0, 0
@@ -262,14 +265,13 @@ int main() {
         }
     };
 
-    // todo: mersenne twister
     for(int i = 0; i < 10000; i++) {
-        float randx = static_cast<float>(random()) / static_cast<float>(RAND_MAX);
-        float randy = static_cast<float>(random()) / static_cast<float>(RAND_MAX);
-        float randz = static_cast<float>(random()) / static_cast<float>(RAND_MAX);
+        float randx = real_dist(rd);
+        float randy = real_dist(rd);
+        float randz = real_dist(rd);
         auto sphere = Sphere{
             engine.box.pos + glm::vec3(randx*engine.box.size.x, randy*engine.box.size.y, randz*engine.box.size.z),
-            0.02
+            0.01
         };
         engine.spheres.push_back(sphere);
     }
